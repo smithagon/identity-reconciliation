@@ -1,26 +1,29 @@
 # Stage 1: Build stage
 FROM node:20-alpine AS builder
 WORKDIR /app
+
+# Install build dependencies for native modules (e.g. better-sqlite3)
+RUN apk add --no-cache python3 make g++
+
 COPY package*.json ./
 RUN npm ci
 COPY . .
 RUN npx prisma generate
 RUN npm run build
 
+# Prune devDependencies to keep only production packages in node_modules
+RUN npm prune --production
+
 # Stage 2: Production runner stage
 FROM node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-# Copy package files and install production dependencies only
-COPY package*.json ./
-RUN npm ci --only=production
-
-# Copy compiled files, migrations, database configurations and generated Prisma Client
+# Copy package files and pruned node_modules from builder
+COPY --from=builder /app/package*.json ./
+COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
 
 # Create a secure, non-root user and group
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
