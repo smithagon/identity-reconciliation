@@ -122,9 +122,67 @@ describe('Product Catalogue API - v1.0.0 Tests', () => {
     expect(res3.body).toHaveLength(0);
   });
 
-  test('GET /products/search - should return 400 if q parameter is missing', async () => {
+  test('GET /products/search - should return 400 if q and category are missing', async () => {
     const response = await request(app).get('/products/search');
     expect(response.status).toBe(400);
     expect(response.body).toHaveProperty('error');
+  });
+
+  test('GET /products/search - should support advanced filters (category, minPrice, maxPrice)', async () => {
+    await prisma.product.createMany({
+      data: [
+        { name: 'Flux Capacitor', price: 100, sku: 'FLUX-101', category: 'Gadgets', stock: 10 },
+        { name: 'Hoverboard', price: 300, sku: 'HOVER-202', category: 'Toys', stock: 5 },
+        { name: 'Mr. Fusion', price: 400, sku: 'FUSION-303', category: 'Gadgets', stock: 2 }
+      ]
+    });
+
+    // Filter by category + price
+    const res = await request(app).get('/products/search?category=Gadgets&minPrice=150&maxPrice=450');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0].name).toBe('Mr. Fusion');
+  });
+
+  test('GET /products/search - should support sorting and pagination', async () => {
+    await prisma.product.createMany({
+      data: [
+        { name: 'Product A', price: 10, sku: 'A', category: 'Test' },
+        { name: 'Product B', price: 20, sku: 'B', category: 'Test' },
+        { name: 'Product C', price: 30, sku: 'C', category: 'Test' }
+      ]
+    });
+
+    // Sort by price desc, limit 2
+    const res = await request(app).get('/products/search?category=Test&sortBy=price&sortOrder=desc&limit=2');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(2);
+    expect(res.body[0].sku).toBe('C');
+    expect(res.body[1].sku).toBe('B');
+
+    // Offset 1
+    const resOffset = await request(app).get('/products/search?category=Test&sortBy=price&sortOrder=desc&limit=2&offset=1');
+    expect(resOffset.status).toBe(200);
+    expect(resOffset.body).toHaveLength(2);
+    expect(resOffset.body[0].sku).toBe('B');
+    expect(resOffset.body[1].sku).toBe('A');
+  });
+
+  test('GET /products/search - should return 400 validation errors for bad input', async () => {
+    // Bad minPrice/maxPrice
+    const res1 = await request(app).get('/products/search?q=test&minPrice=-10');
+    expect(res1.status).toBe(400);
+    expect(res1.body).toHaveProperty('errors');
+    expect(res1.body.errors[0]).toContain('minPrice');
+
+    // minPrice > maxPrice
+    const res2 = await request(app).get('/products/search?q=test&minPrice=50&maxPrice=10');
+    expect(res2.status).toBe(400);
+    expect(res2.body.errors[0]).toContain('cannot be greater than');
+
+    // Invalid sortBy
+    const res3 = await request(app).get('/products/search?q=test&sortBy=invalidField');
+    expect(res3.status).toBe(400);
+    expect(res3.body.errors[0]).toContain('sortBy');
   });
 });
