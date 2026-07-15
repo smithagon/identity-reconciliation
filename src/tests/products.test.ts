@@ -94,4 +94,37 @@ describe('Product Catalogue API - v1.0.0 Tests', () => {
     expect(response.status).toBe(409);
     expect(response.body).toHaveProperty('error');
   });
+
+  test('GET /products/search - should return matching products for query', async () => {
+    // Insert test products
+    await prisma.product.createMany({
+      data: [
+        { name: 'Flux Capacitor', price: 99.9, sku: 'FLUX-101', category: 'Gadgets', stock: 10 },
+        { name: 'Hoverboard', price: 299.9, sku: 'HOVER-202', category: 'Toys', stock: 5 },
+        { name: 'Mr. Fusion', price: 399.9, sku: 'FUSION-303', category: 'Gadgets', stock: 2 }
+      ]
+    });
+
+    // Search by name "Flux"
+    const res1 = await request(app).get('/products/search?q=Flux');
+    expect(res1.status).toBe(200);
+    expect(res1.body).toHaveLength(1);
+    expect(res1.body[0].name).toBe('Flux Capacitor');
+
+    // Search by category "Gadgets"
+    const res2 = await request(app).get('/products/search?q=Gadgets');
+    expect(res2.status).toBe(200);
+    expect(res2.body).toHaveLength(2);
+
+    // Search with query not matching anything
+    const res3 = await request(app).get('/products/search?q=Plutonium');
+    expect(res3.status).toBe(200);
+    expect(res3.body).toHaveLength(0);
+  });
+
+  test('GET /products/search - should return 400 if q parameter is missing', async () => {
+    const response = await request(app).get('/products/search');
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error');
+  });
 });
