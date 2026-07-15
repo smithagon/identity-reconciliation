@@ -1,0 +1,36 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: product-catalog-ingress
+  namespace: ns-v2
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/use-regex: "true"
+spec:
+  rules:
+    - http:
+        paths:
+          # Route /v1/health -> /health and /v1/products -> /products in ns-v1
+          - path: /v1(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: product-catalog-v1-service.ns-v1.svc.cluster.local
+                port:
+                  number: 80
+          # Route /v1.1/health -> /health and /v1.1/products -> /products in ns-v1-1
+          - path: /v1.1(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: product-catalog-v1-1-service.ns-v1-1.svc.cluster.local
+                port:
+                  number: 80
+          # Route /v2/health -> /health and /v2/products -> /products in ns-v2
+          - path: /v2(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: product-catalog-v2-service.ns-v2.svc.cluster.local
+                port:
+                  number: 80
