@@ -1,6 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import { identifyRouter } from './routes/identify';
+import { healthRouter } from './routes/health';
+import { productsRouter } from './routes/products';
 import { errorHandler } from './middleware/errorHandler';
 
 export const app = express();
@@ -8,8 +10,10 @@ export const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Register identify routes
+// Register routes
 app.use('/', identifyRouter);
+app.use('/', healthRouter);
+app.use('/', productsRouter);
 
 // Register custom error handler
 app.use(errorHandler);
